@@ -1,0 +1,119 @@
+package com.medicore.modules.hematology.followup;
+
+import com.medicore.web.Html;
+import com.medicore.web.NotFoundException;
+import com.medicore.web.Request;
+import com.medicore.web.Response;
+import com.medicore.web.Router;
+
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** HTTP routes for follow-ups. */
+public final class HematologyFollowUpController {
+    private final HematologyFollowUpService service;
+
+    public HematologyFollowUpController(Path dataDir) {
+        service = new HematologyFollowUpService(dataDir);
+    }
+
+    public void register(Router router) {
+        new HematologyFollowUpApi(service).register(router);
+        String base = HematologyFollowUpViews.BASE;
+        router.get(base, this::list);
+        router.get(base + "/new", this::newForm);
+        router.post(base + "/new", this::create);
+        router.get(base + "/export.csv", this::export);
+        router.get(base + "/report", this::report);
+        router.get(base + "/import", this::importForm);
+        router.post(base + "/import", this::importRows);
+        router.get(base + "/{id}/print", this::print);
+        router.get(base + "/{id}", this::show);
+        router.get(base + "/{id}/edit", this::editForm);
+        router.post(base + "/{id}/edit", this::update);
+        router.post(base + "/{id}/delete", this::delete);
+    }
+
+    private Response list(Request request) {
+        return Response.html(HematologyFollowUpViews.list(request, service.search(request.query(), request.page())));
+    }
+
+    private Response newForm(Request request) {
+        return Response.html(HematologyFollowUpViews.form(request, 0, Map.of(), Map.of()));
+    }
+
+    private Response create(Request request) {
+        Map<String, String> values = new LinkedHashMap<>(request.form());
+        Map<String, String> errors = service.validate(values);
+        if (!errors.isEmpty()) {
+            return Response.html(422, HematologyFollowUpViews.form(request, 0, values, errors));
+        }
+        HematologyFollowUp row = service.create(values);
+        request.session().flash("Entry saved");
+        return Response.redirect(HematologyFollowUpViews.BASE + "/" + row.id());
+    }
+
+    private Response show(Request request) {
+        HematologyFollowUp row = service.find(request.id()).orElseThrow(NotFoundException::new);
+        return Response.html(HematologyFollowUpViews.detail(request, row));
+    }
+
+    private Response editForm(Request request) {
+        HematologyFollowUp row = service.find(request.id()).orElseThrow(NotFoundException::new);
+        return Response.html(HematologyFollowUpViews.form(request, row.id(), row.toForm(), Map.of()));
+    }
+
+    private Response update(Request request) {
+        long id = request.id();
+        service.find(id).orElseThrow(NotFoundException::new);
+        Map<String, String> values = new LinkedHashMap<>(request.form());
+        Map<String, String> errors = service.validate(values);
+        if (!errors.isEmpty()) {
+            return Response.html(422, HematologyFollowUpViews.form(request, id, values, errors));
+        }
+        service.update(id, values).orElseThrow(NotFoundException::new);
+        request.session().flash("Entry updated");
+        return Response.redirect(HematologyFollowUpViews.BASE + "/" + id);
+    }
+
+    private Response delete(Request request) {
+        if (!request.session().isAdmin()) {
+            return Response.html(403, Html.page(request, "Not allowed",
+                    "<h1>Only an administrator can delete records</h1>"));
+        }
+        if (!service.delete(request.id())) {
+            throw new NotFoundException();
+        }
+        request.session().flash("Entry deleted");
+        return Response.redirect(HematologyFollowUpViews.BASE);
+    }
+
+    private Response report(Request request) {
+        return Response.html(Html.page(request, "Report",
+                HematologyFollowUpReport.of(service.all()).toHtml(HematologyFollowUpViews.BASE)));
+    }
+
+    private Response print(Request request) {
+        HematologyFollowUp row = service.find(request.id()).orElseThrow(NotFoundException::new);
+        return Response.html(HematologyFollowUpViews.print(request, row));
+    }
+
+    private Response importForm(Request request) {
+        return Response.html(HematologyFollowUpImporter.page(request, HematologyFollowUpViews.BASE, "", java.util.List.of()));
+    }
+
+    private Response importRows(Request request) {
+        String csv = request.form("csv");
+        HematologyFollowUpImporter.Result result = new HematologyFollowUpImporter(service).run(csv);
+        if (!result.problems().isEmpty()) {
+            return Response.html(422, HematologyFollowUpImporter.page(request, HematologyFollowUpViews.BASE, csv, result.problems()));
+        }
+        request.session().flash("Imported " + result.imported() + " row(s)");
+        return Response.redirect(HematologyFollowUpViews.BASE);
+    }
+
+    private Response export(Request request) {
+        return Response.csv("follow-ups.csv", service.exportCsv());
+    }
+}

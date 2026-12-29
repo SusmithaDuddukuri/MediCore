@@ -1,0 +1,5 @@
+4
+1	admin	ADMIN	5f739c642a89f8018e6fdc6cb321ef8e	4fd2a3c6cc007a111f5c0a3fc4783bf5a0b2d3e438713f735da731e5fefa3182	Administrator				0	true
+2	reception	RECEPTIONIST	e4166f736f3c5d19e71e4b53e731b557	bab348fd06ed7fcb059e765369a1a8a3bb0ee4a59bb7b804ca6c22ae4965850e	Front Desk				0	true
+3	doctor	DOCTOR	9bd0003bc023b17a4cbbe6c7cd282d04	2a8f03550628ea450c8e05878fa3c2ef2562e93527ec79fa6663c3adcfc49b84	Dr. Meera Sample			Cardiology	1	true
+4	nurse	NURSE	e78dc6562912e7f3f6a0910c61c4cbd6	21699d05369bf982cf24338d8fc6f90975e2e1e2a82485d10305bda552abe55e	Nurse Sample			Cardiology	0	true
